@@ -27,3 +27,7 @@
 # Update checker (GitHub releases JSON)
 -keep class com.autolyrics.util.UpdateChecker$Release { *; }
 -keep class com.autolyrics.util.UpdateChecker$Asset { *; }
+
+# KuGou + LyricsPlus JSON replies
+-keep class com.autolyrics.lyrics.KuGouClient$* { *; }
+-keep class com.autolyrics.lyrics.LyricsPlusClient$* { *; }

@@ -44,6 +44,8 @@ import com.autolyrics.model.AlbumColors
 import com.autolyrics.model.LyricsState
 import com.autolyrics.model.LyricsStatus
 import com.autolyrics.util.BackupManager
+import com.autolyrics.lyrics.LyricsSource
+import android.widget.CheckBox
 import com.autolyrics.util.UpdateChecker
 import android.net.Uri
 import android.os.Build
@@ -379,6 +381,7 @@ class MainActivity : AppCompatActivity() {
         }
 
         findViewById<Button>(R.id.btn_music_apps).setOnClickListener { showMusicAppsDialog() }
+        findViewById<Button>(R.id.btn_lyrics_sources).setOnClickListener { showLyricsSourcesDialog() }
         setupUpdateChecker()
         val switchLearn = findViewById<SwitchCompat>(R.id.switch_aa_learn_delay)
         switchLearn.isChecked = CarDelayLearner.isEnabled(this)
@@ -613,6 +616,104 @@ class MainActivity : AppCompatActivity() {
             }
             .setNegativeButton("Cancel", null)
             .show()
+    }
+
+    /**
+     * "Lyrics sources": tick which sources to use and move them up/down to set the
+     * order they're tried in. "Test" shows what each source finds for the song playing.
+     */
+    private fun showLyricsSourcesDialog() {
+        val order = LyricsSource.ordered(this).toMutableList()
+        val disabled = LyricsSource.disabled(this).toMutableSet()
+        val dp = resources.displayMetrics.density
+
+        val list = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding((20 * dp).toInt(), (8 * dp).toInt(), (12 * dp).toInt(), 0)
+        }
+
+        fun render() {
+            list.removeAllViews()
+            order.forEachIndexed { index, source ->
+                val row = LinearLayout(this).apply {
+                    orientation = LinearLayout.HORIZONTAL
+                    gravity = android.view.Gravity.CENTER_VERTICAL
+                    setPadding(0, (4 * dp).toInt(), 0, (4 * dp).toInt())
+                }
+                val check = CheckBox(this).apply {
+                    text = "${index + 1}. ${source.label}\n${source.description}"
+                    textSize = 13f
+                    isChecked = source !in disabled
+                    layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
+                    setOnCheckedChangeListener { _, on -> if (on) disabled.remove(source) else disabled.add(source) }
+                }
+                fun arrow(label: String, enabled: Boolean, onClick: () -> Unit) = Button(this).apply {
+                    text = label
+                    textSize = 16f
+                    isEnabled = enabled
+                    minWidth = 0
+                    minimumWidth = 0
+                    layoutParams = LinearLayout.LayoutParams((44 * dp).toInt(), (44 * dp).toInt())
+                    setBackgroundColor(Color.TRANSPARENT)
+                    setOnClickListener { onClick() }
+                }
+                row.addView(check)
+                row.addView(arrow("▲", index > 0) {
+                    order.add(index - 1, order.removeAt(index)); render()
+                })
+                row.addView(arrow("▼", index < order.size - 1) {
+                    order.add(index + 1, order.removeAt(index)); render()
+                })
+                list.addView(row)
+            }
+        }
+        render()
+
+        val dialog = AlertDialog.Builder(this)
+            .setTitle("Lyrics sources")
+            .setMessage("Tried from the top until one has synced lyrics. Untick any you don't want.")
+            .setView(ScrollView(this).apply { addView(list) })
+            .setPositiveButton("Save") { _, _ ->
+                if (disabled.size == order.size) {
+                    Toast.makeText(this, "Keep at least one source ticked", Toast.LENGTH_SHORT).show()
+                } else {
+                    LyricsSource.save(this, order, disabled)
+                    Toast.makeText(this, "Lyrics sources saved", Toast.LENGTH_SHORT).show()
+                }
+            }
+            .setNeutralButton("Test", null)
+            .setNegativeButton("Cancel", null)
+            .create()
+        dialog.setOnShowListener {
+            // "Test" doesn't close the list
+            dialog.getButton(AlertDialog.BUTTON_NEUTRAL).setOnClickListener { testLyricsSources() }
+        }
+        dialog.show()
+    }
+
+    /** Asks every source for the song playing now and shows what each one found. */
+    private fun testLyricsSources() {
+        val track = mediaTracker.state.value.track
+        if (track == null) {
+            Toast.makeText(this, "Play a song first, then test", Toast.LENGTH_SHORT).show()
+            return
+        }
+        val progress = AlertDialog.Builder(this)
+            .setTitle("Testing sources…")
+            .setMessage("Asking every source for \"${track.title}\". Some can take up to 20 seconds.")
+            .setNegativeButton("Cancel", null)
+            .show()
+        lifecycleScope.launch {
+            val results = mediaTracker.testSources()
+            if (!progress.isShowing) return@launch
+            progress.dismiss()
+            val text = results.joinToString("\n\n") { (source, result) -> "${source.label}\n$result" }
+            AlertDialog.Builder(this@MainActivity)
+                .setTitle("${track.title} — ${track.artist}")
+                .setMessage(text.ifBlank { "No results" })
+                .setPositiveButton("OK", null)
+                .show()
+        }
     }
 
     /** Tick-list of every app that has played audio; unticked apps are ignored. */

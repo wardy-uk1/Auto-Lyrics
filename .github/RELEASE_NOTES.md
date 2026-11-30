@@ -16,7 +16,15 @@ Future updates install normally.
 2. Open Auto Lyrics and tap **Grant Notification Access**.
 3. For the car: turn on Android Auto's **developer mode** and tick **Unknown sources** — step-by-step guide in the [README](https://github.com/wardy-uk1/Auto-Lyrics#4-turn-on-android-autos-developer-mode-needed-for-the-car).
 
-## What's new in 2.2 — Offline mode
+## What's new in 2.3 — More lyrics sources
+
+- **Four new lyrics sources:** **KuGou** (huge catalogue), **LyricsPlus** (word-by-word lyrics from Apple Music, Musixmatch and Spotify), **Musixmatch** and **YouTube Music** (both via the free Paxsenix service). That's seven sources in total.
+- **Choose and order them yourself:** *Lyrics sources…* in settings — untick any you don't want and use ▲ ▼ to set which is tried first.
+- **Test sources:** the *Test* button asks every source for the song playing and shows what each one found — handy for picking the best order.
+
+*LyricsPlus and Paxsenix are run by volunteers and can be slow or occasionally offline; the app simply moves on to the next source.*
+
+## New in 2.2 — Offline mode
 
 - **Lyrics download ahead** — while you have signal, Auto Lyrics fetches lyrics for up to 25 songs coming up in your queue, so they're ready in dead spots.
 - **Retries when the signal returns** — if a song starts with no signal, it shows *No signal — lyrics will load when you're back online* and loads them automatically as soon as you're connected. An **Offline** badge shows on the phone and car while you're offline.

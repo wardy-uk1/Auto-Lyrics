@@ -30,14 +30,14 @@
 - **Offline mode** — lyrics for up to 25 upcoming songs are downloaded ahead, every song you've played stays saved, and anything missed with no signal loads automatically when you're back online
 - Optional translation of non-English lyrics into English (off by default)
 
-**Lyrics sources:** [SyncLRC](https://synclrc.tharuk.pro), [LRCLIB](https://lrclib.net) and NetEase Cloud Music. Synced lyrics are always preferred over plain text, and messy titles from YouTube-based apps (several artists, "(Official Video)", "Artist - Song") are cleaned up automatically.
+**Lyrics sources:** [SyncLRC](https://synclrc.tharuk.pro), [LRCLIB](https://lrclib.net), KuGou, NetEase Cloud Music, LyricsPlus, and Musixmatch and YouTube Music via [Paxsenix](https://lyrics.paxsenix.org). Choose which to use and their order under **Lyrics sources…** in settings (with a **Test** button). Synced lyrics are always preferred over plain text, and messy titles from YouTube-based apps (several artists, "(Official Video)", "Artist - Song") are cleaned up automatically.
 
 ---
 
 ## Install
 
 ### 1. Download the app
-Go to the **[Releases page](../../releases/latest)** and download the `.apk` file (for example `auto-lyrics-2.2.0.apk`) on your phone.
+Go to the **[Releases page](../../releases/latest)** and download the `.apk` file (for example `auto-lyrics-2.3.0.apk`) on your phone.
 
 > **Already have the original Auto Lyrics installed?** Uninstall it first. Both apps use the same internal ID, so Android will refuse to install this one over it.
 >
@@ -76,6 +76,7 @@ On the car screen open **Settings → Change layout** and choose **Media closer 
 - **Lyrics a bit early or late?** In the car use the **Sync** tab; on the phone use the delay buttons. It's remembered per song.
 - **Your car's audio lags behind your phone?** Just nudge songs on the car's **Sync** tab as you go — after a few songs that need the same nudge, Auto Lyrics learns your car's delay and applies it to every song (switch: *Learn car delay automatically*). You can also set **Car delay** by hand in the phone app's settings.
 - **Wrong lyrics or none at all?** Tap **Wrong lyrics?** on the phone and choose from the list. **Use automatic** undoes your choice.
+- **A source never finds anything?** Open **Lyrics sources…**, tap **Test** while a song plays, then untick or move down the ones that don't help.
 - **Lyrics follow the wrong app?** Tap **Choose music apps…** in settings and untick it.
 - **Reinstalling or changing phones?** Use **Back up settings…** first, then **Restore settings…** afterwards. It keeps your settings, per-song timings and hand-picked lyrics.
 - **Old icon still showing?** Restart your phone or reconnect to the car.
@@ -105,6 +106,6 @@ On the car screen open **Settings → Change layout** and choose **Media closer 
 
 ## Credits & licence
 
-Forked from **[efrayim-dev/auto-lyrics](https://github.com/efrayim-dev/auto-lyrics)** (MIT). Lyrics come from SyncLRC, LRCLIB and NetEase Cloud Music; all lyrics belong to their respective owners.
+Forked from **[efrayim-dev/auto-lyrics](https://github.com/efrayim-dev/auto-lyrics)** (MIT). Lyrics come from SyncLRC, LRCLIB, KuGou, NetEase Cloud Music, LyricsPlus and Paxsenix (Musixmatch, YouTube Music); all lyrics belong to their respective owners.
 
 This app is not affiliated with Google, Android Auto or any music service.

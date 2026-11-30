@@ -18,6 +18,11 @@ import com.autolyrics.lyrics.LyricsCache
 import com.autolyrics.lyrics.LyricsTranslator
 import com.autolyrics.lyrics.MetadataCleaner
 import com.autolyrics.lyrics.NetEaseClient
+import com.autolyrics.lyrics.KuGouClient
+import com.autolyrics.lyrics.LyricsPlusClient
+import com.autolyrics.lyrics.LyricsSource
+import com.autolyrics.lyrics.PaxsenixClient
+import com.autolyrics.lyrics.SourceResult
 import com.autolyrics.lyrics.SyncLrcClient
 import com.autolyrics.model.LyricLine
 import com.autolyrics.model.LyricsState
@@ -30,6 +35,8 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 
 class MediaTracker private constructor(context: Context) {
+
+    private val appContext: Context = context.applicationContext
 
     private val scope = CoroutineScope(Dispatchers.Main + SupervisorJob())
     private val handler = Handler(Looper.getMainLooper())
@@ -504,33 +511,84 @@ class MediaTracker private constructor(context: Context) {
     )
 
     /**
-     * Tries every source in order: SyncLRC -> LRCLIB -> NetEase.
-     * Synced lyrics from any source beat plain (unsynced) lyrics; a later source
-     * is only asked if the earlier ones had no synced lyrics.
+     * Tries the enabled lyrics sources in the user's order (Settings -> Lyrics sources).
+     * For each source, the song is tried as reported and then with cleaner title/artist
+     * variants. The first synced result wins; otherwise the first plain result is used.
      */
     private fun fetchFromAllSources(track: TrackInfo): FetchResult? {
-        // Try the song as reported, then cleaner versions of the title/artist
-        // (first artist only, brackets removed, "Artist - Song" split).
+        val variants = MetadataCleaner.searchVariants(track.title, track.artist)
         var fallback: FetchResult? = null
-        for ((title, artist) in MetadataCleaner.searchVariants(track.title, track.artist)) {
-            val result = fetchFromSourcesOnce(track.copy(title = title, artist = artist))
-            if (result?.status == LyricsStatus.FOUND) return result
-            if (fallback == null) fallback = result
+        for (source in LyricsSource.enabledInOrder(appContext)) {
+            // Volunteer-run (slower) services get at most two attempts
+            val tries = if (source.isSlow()) variants.take(2) else variants
+            for ((title, artist) in tries) {
+                val result = try {
+                    fetchFromSource(source, track.copy(title = title, artist = artist))
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (_: Exception) {
+                    null
+                }
+                if (result?.status == LyricsStatus.FOUND) return result
+                if (fallback == null && result != null) fallback = result
+            }
         }
         return fallback
     }
 
-    private fun fetchFromSourcesOnce(track: TrackInfo): FetchResult? {
-        val syncLrc = fetchFromSyncLrc(track)
-        if (syncLrc?.status == LyricsStatus.FOUND) return syncLrc
+    private fun LyricsSource.isSlow() =
+        this == LyricsSource.LYRICSPLUS || this == LyricsSource.MUSIXMATCH || this == LyricsSource.YOUTUBE
 
-        val lrcLib = fetchFromLrcLib(track)
-        if (lrcLib?.status == LyricsStatus.FOUND) return lrcLib
+    private fun fetchFromSource(source: LyricsSource, track: TrackInfo): FetchResult? = when (source) {
+        LyricsSource.SYNCLRC -> fetchFromSyncLrc(track)
+        LyricsSource.LRCLIB -> fetchFromLrcLib(track)
+        LyricsSource.NETEASE -> fetchFromNetEase(track)
+        LyricsSource.KUGOU -> KuGouClient.getLyrics(track.title, track.artist, track.durationMs)?.toFetch(source)
+        LyricsSource.LYRICSPLUS ->
+            LyricsPlusClient.getLyrics(track.title, track.artist, track.album, track.durationMs)?.toFetch(source)
+        LyricsSource.MUSIXMATCH -> PaxsenixClient.musixmatch(track.title, track.artist, track.durationMs)?.toFetch(source)
+        LyricsSource.YOUTUBE -> PaxsenixClient.youtubeMusic(track.title, track.artist)?.toFetch(source)
+    }
 
-        val netEase = fetchFromNetEase(track)
-        if (netEase?.status == LyricsStatus.FOUND) return netEase
+    private fun SourceResult.toFetch(source: LyricsSource): FetchResult {
+        val name = source.label.substringBefore(" (")
+        val kind = when {
+            wordSynced -> "Karaoke"
+            synced -> "Synced"
+            else -> "Plain"
+        }
+        return FetchResult(lines, if (synced) LyricsStatus.FOUND else LyricsStatus.PLAIN_ONLY, "$name · $kind")
+    }
 
-        return syncLrc ?: lrcLib ?: netEase
+    /**
+     * "Test sources": asks every source (enabled or not) for the song playing now and
+     * reports what each one found. Runs the sources side by side.
+     */
+    suspend fun testSources(): List<Pair<LyricsSource, String>> = withContext(Dispatchers.IO) {
+        val track = _state.value.track ?: return@withContext emptyList()
+        val variants = MetadataCleaner.searchVariants(track.title, track.artist).take(2)
+        LyricsSource.ordered(appContext).map { source ->
+            async {
+                val started = System.currentTimeMillis()
+                var found: FetchResult? = null
+                for ((title, artist) in variants) {
+                    found = try {
+                        fetchFromSource(source, track.copy(title = title, artist = artist))
+                    } catch (e: CancellationException) {
+                        throw e
+                    } catch (_: Exception) {
+                        null
+                    }
+                    if (found != null) break
+                }
+                val secs = "%.1fs".format((System.currentTimeMillis() - started) / 1000.0)
+                val text = when {
+                    found == null -> "✗ nothing found ($secs)"
+                    else -> "✓ ${found.source.substringAfter("· ").lowercase()}, ${found.lines.size} lines ($secs)"
+                }
+                source to text
+            }
+        }.awaitAll()
     }
 
     private fun fetchFromNetEase(track: TrackInfo): FetchResult? {

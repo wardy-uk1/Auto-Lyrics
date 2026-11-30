@@ -60,6 +60,10 @@ AutoLyricsApp (Application)
 | `media/MediaListenerService.kt` | `NotificationListenerService` — detects media sessions. Prefers the playing player, stays with the current one while it buffers/skips, and re-checks every 3s (watchdog) so lyrics don't freeze on a stale session. |
 | `lyrics/SyncLrcClient.kt` | HTTP client for SyncLRC API (primary source). |
 | `lyrics/LrcLibClient.kt` | HTTP client for LRCLIB API (second source). |
+| `lyrics/LyricsSources.kt` | `LyricsSource` enum (7 sources) with user order/enabled set (prefs `lyrics_sources_order`, `lyrics_sources_disabled`), and `SourceResult` with LRC/plain helpers. `MediaTracker.fetchFromAllSources` tries enabled sources in order (volunteer services get at most 2 title variants). |
+| `lyrics/KuGouClient.kt` | KuGou: mobileservice song search -> lyrics.kugou.com search by hash -> base64 LRC download; credit lines stripped. |
+| `lyrics/LyricsPlusClient.kt` | LyricsPlus `/v2/lyrics/get` across volunteer mirrors (remembers the last working one); word timings from `syllabus`. |
+| `lyrics/PaxsenixClient.kt` | lyrics.paxsenix.org: `/musixmatch/lyrics` (word then default) and `/youtube/search` + `/youtube/lyrics`. Reply format undocumented, so `extract()` accepts LRC strings, timed-line arrays (s or ms) or plain text. |
 | `lyrics/NetEaseClient.kt` | HTTP client for NetEase Cloud Music (third source). Search + strict title/artist/duration match, then LRC fetch. |
 | `lyrics/LrcParser.kt` | Parses LRC and ELRC format strings into `LyricLine` lists. |
 | `lyrics/MetadataCleaner.kt` | Normalizes track/artist strings for API queries. `searchVariants()` builds fallback queries: first artist only, brackets/feat./"- Remastered" removed, and "Artist - Song" titles split (for Metrolist / YouTube-based players). |
@@ -131,6 +135,7 @@ The bracket display uses **monotonic advancement** to avoid visual jitter:
 
 ## Lyrics Fetch Priority
 
+0. Sources and their order are user-configurable (Settings -> Lyrics sources); default order: SyncLRC, LRCLIB, KuGou, NetEase, LyricsPlus, Musixmatch (Paxsenix), YouTube Music (Paxsenix).
 1. **SyncLRC** (`synclrc.tharuk.pro`) — returns karaoke (ELRC), synced (LRC), or plain text.
 2. **LRCLIB** (`lrclib.net`) — returns synced (LRC) or plain text.
 3. **NetEase** (`music.163.com`) — returns synced (LRC) or plain text.
